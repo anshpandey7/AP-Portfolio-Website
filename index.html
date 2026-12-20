@@ -227,24 +227,24 @@
       z-index: 2;
       display: inline-flex;
       align-items: center;
-      justify-content: center;
-      transform-origin: center center;
-      will-change: transform, opacity;
+      justify-content: flex-start;
+      transform-origin: top left;
+      will-change: transform;
     }
 
     .ap-text {
       font-size: clamp(3.4rem, 10vw, 6.8rem);
-      font-weight: 900;
+      font-weight: 800;
       letter-spacing: 0.22em;
       text-transform: uppercase;
       color: #FFFFFF;
       display: flex;
-      align-items: baseline;
+      align-items: center;
       text-shadow: 0 0 30px rgba(255, 255, 255, 0.35);
       position: relative;
       user-select: none;
       line-height: 1;
-      transition: color 0.72s cubic-bezier(0.76, 0, 0.24, 1),
+      transition: color 0.7s cubic-bezier(0.76, 0, 0.24, 1),
                   text-shadow 0.55s cubic-bezier(0.76, 0, 0.24, 1),
                   letter-spacing 0.85s cubic-bezier(0.76, 0, 0.24, 1);
     }
@@ -262,17 +262,26 @@
       border-radius: 50%;
       background: #FFFFFF;
       margin-left: 0.08em;
+      margin-top: 0.28em;
       box-shadow: 0 0 16px #FFFFFF;
       opacity: 0;
       transform: scale(0);
       will-change: transform, opacity;
-      transition: background-color 0.72s cubic-bezier(0.76, 0, 0.24, 1),
-                  box-shadow 0.55s cubic-bezier(0.76, 0, 0.24, 1);
+      transition: background-color 0.7s cubic-bezier(0.76, 0, 0.24, 1),
+                  box-shadow 0.55s cubic-bezier(0.76, 0, 0.24, 1),
+                  width 0.85s cubic-bezier(0.76, 0, 0.24, 1),
+                  height 0.85s cubic-bezier(0.76, 0, 0.24, 1),
+                  margin-left 0.85s cubic-bezier(0.76, 0, 0.24, 1),
+                  margin-top 0.85s cubic-bezier(0.76, 0, 0.24, 1);
     }
 
     .ap-loader.is-morphing .ap-dot {
       background-color: #000000;
       box-shadow: 0 0 0 rgba(255, 255, 255, 0);
+      width: 0.4em;
+      height: 0.4em;
+      margin-left: 0.1em;
+      margin-top: 0;
     }
 
     #ap-orbit-svg {
@@ -285,12 +294,10 @@
       z-index: 20;
     }
 
-    /* Hide navbar logo until loader AP. lands in place */
+    /* Hide navbar logo cleanly until loader AP. lands in place (instant swap, zero ghosting) */
     #nav-brand-logo.nav-logo-hidden {
       opacity: 0;
-    }
-    #nav-brand-logo {
-      transition: opacity 0.22s ease;
+      pointer-events: none;
     }
   </style>
 </head>
@@ -359,15 +366,16 @@
         if (loader.parentNode) loader.parentNode.removeChild(loader);
       }
 
-      // Smoothly fly & resize the centered AP. into the top-left navbar AP. while fading black bg
+      // Smoothly fly & resize the centered AP. onto the exact top-left navbar AP. coordinates
       function morphToNavbar() {
         if (dismissed || morphStarted) return;
         morphStarted = true;
 
         const navLogo = document.getElementById('nav-brand-logo');
+        const navLetters = document.getElementById('nav-brand-letters') || navLogo;
         const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-        if (!navLogo || prefersReduced) {
+        if (!navLogo || !navLetters || prefersReduced) {
           finalizeLoader();
           return;
         }
@@ -376,53 +384,53 @@
         window.scrollTo(0, 0);
         navLogo.classList.add('nav-logo-hidden');
 
-        // Hide orbital SVG so nothing lingers while flying
+        // Hide orbital SVG & let stylesheet control dot morph transitions cleanly
         if (svg) svg.style.opacity = '0';
+        staticDot.style.transition = '';
 
-        // Measure current centered AP. and destination top-left AP.
-        const fromRect = wordmark.getBoundingClientRect();
-        const toRect = navLogo.getBoundingClientRect();
+        // Measure the exact top-left origin of the AP letters (source & destination)
+        const fromLetters = letters.getBoundingClientRect();
+        const toLetters = navLetters.getBoundingClientRect();
 
-        const fromCenterX = fromRect.left + fromRect.width / 2;
-        const fromCenterY = fromRect.top + fromRect.height / 2;
-        const toCenterX = toRect.left + toRect.width / 2;
-        const toCenterY = toRect.top + toRect.height / 2;
+        // Pin brandWrap at its exact starting top-left pixel so letter-spacing change never shifts the anchor
+        brandWrap.style.position = 'fixed';
+        brandWrap.style.left = `${fromLetters.left}px`;
+        brandWrap.style.top = `${fromLetters.top}px`;
+        brandWrap.style.margin = '0';
+        brandWrap.style.transformOrigin = 'top left';
+        brandWrap.style.transform = 'translate3d(0px, 0px, 0) scale(1)';
 
-        const dx = toCenterX - fromCenterX;
-        const dy = toCenterY - fromCenterY;
+        // Force layout commit before transitioning
+        void brandWrap.offsetWidth;
 
-        // Scale smoothly using computed font-size ratio so proportions stay razor-accurate
         const fromFontSize = parseFloat(window.getComputedStyle(wordmark).fontSize) || 96;
         const toFontSize = parseFloat(window.getComputedStyle(navLogo).fontSize) || 20;
         const scale = toFontSize / fromFontSize;
 
-        // Allow page to show cleanly through fading backdrop
+        // Vertical centering adjustment so exact glyph cap-height matches navbar line-height
+        const dx = toLetters.left - fromLetters.left;
+        const dy = (toLetters.top + toLetters.height / 2) - (fromLetters.top + (fromLetters.height * scale) / 2);
+
+        // Allow page interaction & unlock scroll as backdrop fades
         loader.classList.add('loader-hidden');
         document.body.style.overflow = '';
 
         // Trigger the coordinated GPU morph + backdrop fade + white->black color shift
         requestAnimationFrame(() => {
-          brandWrap.style.transition = 'transform 0.9s cubic-bezier(0.76, 0, 0.24, 1), opacity 0.22s ease 0.78s';
+          brandWrap.style.transition = 'transform 0.85s cubic-bezier(0.76, 0, 0.24, 1)';
           loader.classList.add('is-morphing');
           brandWrap.style.transform = `translate3d(${dx.toFixed(2)}px, ${dy.toFixed(2)}px, 0) scale(${scale.toFixed(4)})`;
 
-          // Reveal hero title as the black backdrop dissolves
+          // Reveal hero title smoothly as the black backdrop dissolves
           setTimeout(() => {
             const heroTitle = document.getElementById('hero-title');
             if (heroTitle) heroTitle.classList.add('hero-title-active');
           }, 180);
 
-          // Crossfade into the real interactive navbar logo as AP. settles into place
+          // Single-frame atomic swap once landed: ZERO overlap, ZERO double-vision
           setTimeout(() => {
-            if (dismissed) return;
-            navLogo.classList.remove('nav-logo-hidden');
-            brandWrap.style.opacity = '0';
-          }, 760);
-
-          // Clean up loader node after transition ends
-          setTimeout(() => {
-            finalizeLoader();
-          }, 1050);
+            requestAnimationFrame(finalizeLoader);
+          }, 880);
         });
       }
 
@@ -565,9 +573,9 @@
   <!-- BEGIN: Navigation Header -->
   <header class="relative z-40 bg-[#FAFAFA] transition-all duration-300 w-full pt-6 pb-4 px-6 md:px-14 max-w-[1400px] mx-auto flex items-center justify-between" data-purpose="site-navigation">
     <!-- Brand Wordmark -->
-    <a id="nav-brand-logo" class="nav-logo-hidden group font-extrabold text-xl tracking-tight text-black flex items-center" href="#home">
-      <span>AP</span>
-      <span class="inline-block w-2 h-2 bg-black rounded-full ml-0.5 transition-transform group-hover:scale-150 duration-200"></span>
+    <a id="nav-brand-logo" class="nav-logo-hidden group font-extrabold text-xl leading-none tracking-tight text-black flex items-center" href="#home">
+      <span id="nav-brand-letters">AP</span>
+      <span id="nav-brand-dot" class="inline-block w-2 h-2 bg-black rounded-full ml-0.5 transition-transform group-hover:scale-150 duration-200"></span>
     </a>
 
     <!-- Center Navigation Links (Pill) -->
