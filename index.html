@@ -541,14 +541,14 @@
 
       <!-- Right Column: Pitch & Focus Areas (non-links) -->
       <div class="md:col-span-3 flex flex-col items-start md:items-end text-left md:text-right order-3 pt-6 md:pt-0 pr-2 md:pr-6 space-y-10">
-        <p class="text-[11px] md:text-xs uppercase font-medium leading-relaxed tracking-wider text-neutral-700 max-w-[240px]">
+        <p class="text-[11px] md:text-xs uppercase font-bold leading-relaxed tracking-wider text-black max-w-[240px]">
           Building intelligent systems at the intersection of AI, software, and embedded technology.
         </p>
 
-        <div class="flex flex-col space-y-3 text-[11px] md:text-xs font-semibold tracking-widest text-neutral-600 uppercase">
+        <div class="flex flex-col space-y-3 text-[11px] md:text-xs font-bold tracking-widest text-black uppercase">
           <span>Artificial Intelligence</span>
           <span>Python &amp; Backend Development</span>
-          <span class="font-bold text-black">Multi-Agent AI Systems &amp; LLMs</span>
+          <span>Multi-Agent AI Systems &amp; LLMs</span>
         </div>
       </div>
 
@@ -1044,16 +1044,6 @@
           <input type="email" id="contact-email" required placeholder="you@company.com" class="w-full px-4 py-2.5 rounded-xl border border-neutral-300 focus:outline-none focus:border-black text-sm">
         </div>
         <div>
-          <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">Topic</label>
-          <select id="contact-service" class="w-full px-4 py-2.5 rounded-xl border border-neutral-300 focus:outline-none focus:border-black text-sm bg-white">
-            <option value="AI Engineering / ML Role">AI Engineering / ML Role</option>
-            <option value="Multi-Agent AI & LLM Systems">Multi-Agent AI &amp; LLM Systems</option>
-            <option value="Backend & Python Development">Backend &amp; Python Development</option>
-            <option value="Edge AI & Embedded Systems">Edge AI &amp; Embedded Systems</option>
-            <option value="Collaboration / Other">Collaboration / Other</option>
-          </select>
-        </div>
-        <div>
           <label class="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">Message</label>
           <textarea id="contact-message" rows="3" required placeholder="Tell me about the role, project, or idea..." class="w-full px-4 py-2 rounded-xl border border-neutral-300 focus:outline-none focus:border-black text-sm"></textarea>
         </div>
@@ -1177,15 +1167,14 @@
       e.preventDefault();
       const name = document.getElementById('contact-name').value.trim();
       const email = document.getElementById('contact-email').value.trim();
-      const topic = document.getElementById('contact-service').value;
       const message = document.getElementById('contact-message').value.trim();
 
-      const subject = encodeURIComponent(`[Portfolio] ${topic} — ${name}`);
-      const body = encodeURIComponent(`Name: ${name}\nEmail: ${email}\nTopic: ${topic}\n\n${message}`);
+      const subject = encodeURIComponent(`[Portfolio] Message from ${name}`);
+      const body = encodeURIComponent(`Name: ${name}\nEmail: ${email}\n\n${message}`);
       window.location.href = `mailto:anshpandeyy7@gmail.com?subject=${subject}&body=${body}`;
 
       closeContactModal();
-      showToast(`Opening email draft for "${topic}".`);
+      showToast('Opening email draft...');
       document.getElementById('contact-form').reset();
     }
 
