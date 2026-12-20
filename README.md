@@ -85,28 +85,6 @@ AP-Portfolio-Website/
 
 ---
 
-## ✦ Run Locally
-
-No build step required — just serve the folder over HTTP so ES modules load cleanly.
-
-```bash
-git clone https://github.com/anshpandey7/AP-Portfolio-Website.git
-cd AP-Portfolio-Website
-python3 server.py 8080
-```
-
-Then open **http://localhost:8080** in your browser.
-
----
-
-## ✦ Deployment
-
-Because the site is static HTML/CSS/JS, you can deploy it directly on:
-- **GitHub Pages**: **Settings → Pages → Branch: `main` / `/ (root)` → Save**
-- **Vercel / Netlify**: Import the GitHub repository with no build command and output directory set to `/`
-
----
-
 ## ✦ Connect
 
 - **Email**: [anshpandeyy7@gmail.com](mailto:anshpandeyy7@gmail.com)
