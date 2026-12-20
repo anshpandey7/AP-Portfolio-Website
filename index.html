@@ -190,14 +190,13 @@
     }
 
     /* ============================================================
-       MINIMAL EDITORIAL "AP." LOADING SCREEN
+       MINIMAL EDITORIAL "AP." LOADING SCREEN + MORPH TO NAVBAR
        ============================================================ */
     .ap-loader {
       position: fixed;
       inset: 0;
       width: 100vw;
       height: 100vh;
-      background: #000000;
       z-index: 999999;
       display: flex;
       align-items: center;
@@ -205,20 +204,32 @@
       overflow: hidden;
       user-select: none;
       -webkit-user-select: none;
-      transition: opacity 0.5s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.5s;
+    }
+
+    .ap-loader-bg {
+      position: fixed;
+      inset: 0;
+      background: #000000;
+      transition: opacity 0.85s cubic-bezier(0.76, 0, 0.24, 1);
+      z-index: 0;
+    }
+
+    .ap-loader.is-morphing .ap-loader-bg {
+      opacity: 0;
     }
 
     .ap-loader.loader-hidden {
-      opacity: 0;
-      visibility: hidden;
       pointer-events: none;
     }
 
     .ap-brand-wrap {
       position: relative;
+      z-index: 2;
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      transform-origin: center center;
+      will-change: transform, opacity;
     }
 
     .ap-text {
@@ -232,6 +243,16 @@
       text-shadow: 0 0 30px rgba(255, 255, 255, 0.35);
       position: relative;
       user-select: none;
+      line-height: 1;
+      transition: color 0.72s cubic-bezier(0.76, 0, 0.24, 1),
+                  text-shadow 0.55s cubic-bezier(0.76, 0, 0.24, 1),
+                  letter-spacing 0.85s cubic-bezier(0.76, 0, 0.24, 1);
+    }
+
+    .ap-loader.is-morphing .ap-text {
+      color: #000000;
+      text-shadow: 0 0 0 rgba(255, 255, 255, 0);
+      letter-spacing: -0.025em;
     }
 
     .ap-dot {
@@ -245,6 +266,13 @@
       opacity: 0;
       transform: scale(0);
       will-change: transform, opacity;
+      transition: background-color 0.72s cubic-bezier(0.76, 0, 0.24, 1),
+                  box-shadow 0.55s cubic-bezier(0.76, 0, 0.24, 1);
+    }
+
+    .ap-loader.is-morphing .ap-dot {
+      background-color: #000000;
+      box-shadow: 0 0 0 rgba(255, 255, 255, 0);
     }
 
     #ap-orbit-svg {
@@ -256,12 +284,21 @@
       overflow: visible;
       z-index: 20;
     }
+
+    /* Hide navbar logo until loader AP. lands in place */
+    #nav-brand-logo.nav-logo-hidden {
+      opacity: 0;
+    }
+    #nav-brand-logo {
+      transition: opacity 0.22s ease;
+    }
   </style>
 </head>
 <body class="antialiased text-[#111] bg-[#FAFAFA]">
 
-  <!-- BEGIN: AP. Loading Screen with Orbital Wavy Dot -->
+  <!-- BEGIN: AP. Loading Screen with Orbital Wavy Dot + Morph into Navbar -->
   <div id="ap-loader" class="ap-loader" aria-label="Loading screen">
+    <div id="ap-loader-bg" class="ap-loader-bg"></div>
     <div class="ap-brand-wrap" id="ap-brand-wrap">
       <div class="ap-text" id="ap-wordmark">
         <span id="ap-letters" style="opacity: 0; transition: opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1);">AP</span><span id="ap-dot" class="ap-dot"></span>
@@ -285,28 +322,119 @@
   <script>
     (function() {
       const loader = document.getElementById('ap-loader');
+      const brandWrap = document.getElementById('ap-brand-wrap');
+      const wordmark = document.getElementById('ap-wordmark');
       const letters = document.getElementById('ap-letters');
       const staticDot = document.getElementById('ap-dot');
       const svg = document.getElementById('ap-orbit-svg');
       const pathEl = document.getElementById('ap-trail-path');
       const flyingDot = document.getElementById('ap-flying-dot');
-      if (!loader || !letters || !staticDot) return;
+      if (!loader || !brandWrap || !wordmark || !letters || !staticDot) return;
 
       document.body.style.overflow = 'hidden';
 
+      // Hide navbar logo immediately once DOM is parsed
+      function hideNavLogo() {
+        const navLogo = document.getElementById('nav-brand-logo');
+        if (navLogo) navLogo.classList.add('nav-logo-hidden');
+      }
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', hideNavLogo, { once: true });
+      } else {
+        hideNavLogo();
+      }
+
       let dismissed = false;
-      function dismissLoader() {
+      let morphStarted = false;
+
+      function finalizeLoader() {
         if (dismissed) return;
         dismissed = true;
+        const navLogo = document.getElementById('nav-brand-logo');
+        if (navLogo) navLogo.classList.remove('nav-logo-hidden');
         loader.classList.add('loader-hidden');
         document.body.style.overflow = '';
         const heroTitle = document.getElementById('hero-title');
-        if (heroTitle) {
-          heroTitle.classList.add('hero-title-active');
+        if (heroTitle) heroTitle.classList.add('hero-title-active');
+        if (loader.parentNode) loader.parentNode.removeChild(loader);
+      }
+
+      // Smoothly fly & resize the centered AP. into the top-left navbar AP. while fading black bg
+      function morphToNavbar() {
+        if (dismissed || morphStarted) return;
+        morphStarted = true;
+
+        const navLogo = document.getElementById('nav-brand-logo');
+        const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+        if (!navLogo || prefersReduced) {
+          finalizeLoader();
+          return;
         }
-        setTimeout(() => {
-          if (loader.parentNode) loader.parentNode.removeChild(loader);
-        }, 550);
+
+        // Ensure page starts at top so target coordinates match
+        window.scrollTo(0, 0);
+        navLogo.classList.add('nav-logo-hidden');
+
+        // Hide orbital SVG so nothing lingers while flying
+        if (svg) svg.style.opacity = '0';
+
+        // Measure current centered AP. and destination top-left AP.
+        const fromRect = wordmark.getBoundingClientRect();
+        const toRect = navLogo.getBoundingClientRect();
+
+        const fromCenterX = fromRect.left + fromRect.width / 2;
+        const fromCenterY = fromRect.top + fromRect.height / 2;
+        const toCenterX = toRect.left + toRect.width / 2;
+        const toCenterY = toRect.top + toRect.height / 2;
+
+        const dx = toCenterX - fromCenterX;
+        const dy = toCenterY - fromCenterY;
+
+        // Scale smoothly using computed font-size ratio so proportions stay razor-accurate
+        const fromFontSize = parseFloat(window.getComputedStyle(wordmark).fontSize) || 96;
+        const toFontSize = parseFloat(window.getComputedStyle(navLogo).fontSize) || 20;
+        const scale = toFontSize / fromFontSize;
+
+        // Allow page to show cleanly through fading backdrop
+        loader.classList.add('loader-hidden');
+        document.body.style.overflow = '';
+
+        // Trigger the coordinated GPU morph + backdrop fade + white->black color shift
+        requestAnimationFrame(() => {
+          brandWrap.style.transition = 'transform 0.9s cubic-bezier(0.76, 0, 0.24, 1), opacity 0.22s ease 0.78s';
+          loader.classList.add('is-morphing');
+          brandWrap.style.transform = `translate3d(${dx.toFixed(2)}px, ${dy.toFixed(2)}px, 0) scale(${scale.toFixed(4)})`;
+
+          // Reveal hero title as the black backdrop dissolves
+          setTimeout(() => {
+            const heroTitle = document.getElementById('hero-title');
+            if (heroTitle) heroTitle.classList.add('hero-title-active');
+          }, 180);
+
+          // Crossfade into the real interactive navbar logo as AP. settles into place
+          setTimeout(() => {
+            if (dismissed) return;
+            navLogo.classList.remove('nav-logo-hidden');
+            brandWrap.style.opacity = '0';
+          }, 760);
+
+          // Clean up loader node after transition ends
+          setTimeout(() => {
+            finalizeLoader();
+          }, 1050);
+        });
+      }
+
+      // Allow instant skip on click or Escape
+      function skipLoader() {
+        if (dismissed) return;
+        const navLogo = document.getElementById('nav-brand-logo');
+        if (navLogo) navLogo.classList.remove('nav-logo-hidden');
+        const bg = document.getElementById('ap-loader-bg');
+        if (bg) bg.style.opacity = '0';
+        brandWrap.style.opacity = '0';
+        setTimeout(finalizeLoader, 200);
       }
 
       // Step 1: Reveal "AP" text first (without dot)
@@ -316,8 +444,8 @@
 
       // Step 2: After 550ms, the dot pops in at the end of AP
       setTimeout(() => {
-        if (dismissed) return;
-        staticDot.style.transition = 'transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.4s ease';
+        if (dismissed || morphStarted) return;
+        staticDot.style.transition = 'transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.4s ease, background-color 0.72s cubic-bezier(0.76, 0, 0.24, 1), box-shadow 0.55s cubic-bezier(0.76, 0, 0.24, 1)';
         staticDot.style.opacity = '1';
         staticDot.style.transform = 'scale(1)';
 
@@ -326,7 +454,7 @@
       }, 550);
 
       function startWavyOrbit() {
-        if (dismissed) return;
+        if (dismissed || morphStarted) return;
         const lRect = letters.getBoundingClientRect();
         const dRect = staticDot.getBoundingClientRect();
         const sRect = svg.getBoundingClientRect();
@@ -397,7 +525,7 @@
         }
 
         function animStep(timestamp) {
-          if (dismissed) return;
+          if (dismissed || morphStarted) return;
           if (!startTime) startTime = timestamp;
           const elapsed = timestamp - startTime;
           const rawProgress = Math.min(elapsed / duration, 1);
@@ -411,21 +539,21 @@
           if (rawProgress < 1) {
             requestAnimationFrame(animStep);
           } else {
-            staticDot.style.transition = 'opacity 0.25s ease, transform 0.25s ease';
             staticDot.style.opacity = '1';
             flyingDot.style.opacity = '0';
-            pathEl.style.transition = 'opacity 0.4s ease';
+            pathEl.style.transition = 'opacity 0.35s ease';
             pathEl.style.opacity = '0';
-            setTimeout(dismissLoader, 420);
+            // Begin the fly-and-resize morph to the navbar logo
+            setTimeout(morphToNavbar, 320);
           }
         }
 
         requestAnimationFrame(animStep);
       }
 
-      loader.addEventListener('click', dismissLoader);
+      loader.addEventListener('click', skipLoader);
       document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') dismissLoader();
+        if (e.key === 'Escape') skipLoader();
       }, { once: true });
     })();
   </script>
@@ -437,7 +565,7 @@
   <!-- BEGIN: Navigation Header -->
   <header class="relative z-40 bg-[#FAFAFA] transition-all duration-300 w-full pt-6 pb-4 px-6 md:px-14 max-w-[1400px] mx-auto flex items-center justify-between" data-purpose="site-navigation">
     <!-- Brand Wordmark -->
-    <a class="group font-extrabold text-xl tracking-tight text-black flex items-center" href="#home">
+    <a id="nav-brand-logo" class="nav-logo-hidden group font-extrabold text-xl tracking-tight text-black flex items-center" href="#home">
       <span>AP</span>
       <span class="inline-block w-2 h-2 bg-black rounded-full ml-0.5 transition-transform group-hover:scale-150 duration-200"></span>
     </a>
